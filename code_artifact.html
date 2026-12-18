@@ -1,0 +1,1951 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Калорії — Калькулятор, календар і база продуктів</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              100: '#dcfce7',
+              200: '#bbf7d0',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f4f6f4;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] { -moz-appearance: textfield; }
+    .safe-bottom {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      min-height: 100dvh;
+    }
+    @media (min-width: 640px) {
+      body { padding: 20px 16px; }
+      .app-shell {
+        min-height: calc(100dvh - 40px);
+        border-radius: 28px;
+        box-shadow: 0 20px 50px -15px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.05);
+        overflow: hidden;
+      }
+      .bottom-nav {
+        position: sticky !important;
+        bottom: 0;
+        border-bottom-left-radius: 28px;
+        border-bottom-right-radius: 28px;
+      }
+    }
+    .fade-in { animation: fadeIn 0.18s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .modal-backdrop { animation: backdropIn 0.16s ease-out; }
+    @keyframes backdropIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .modal-sheet { animation: sheetUp 0.2s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes sheetUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body class="antialiased">
+  <div class="app-shell bg-white flex flex-col relative">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-100 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm shadow-brand-600/20">
+          <i data-lucide="flame" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-base font-bold leading-tight text-slate-900">Калькулятор калорій</h1>
+          <p id="header-date" class="text-[11px] font-medium text-slate-500 capitalize"></p>
+        </div>
+      </div>
+      <button id="btn-open-goal" type="button" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 active:scale-95 transition text-xs font-semibold text-slate-700" title="Змінити денну норму">
+        <i data-lucide="target" class="w-3.5 h-3.5 text-brand-600"></i>
+        <span id="header-goal-label">2000 ккал</span>
+      </button>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 overflow-y-auto px-4 pt-3.5 pb-28 sm:pb-6 space-y-3.5">
+      <!-- TAB 1: CALCULATOR -->
+      <section id="view-calc" class="space-y-3.5 fade-in">
+        <!-- Active Date Banner (shown only if user picked a different date in Calendar) -->
+        <div id="calc-date-banner" class="hidden items-center justify-between gap-2 bg-slate-900 text-white px-3.5 py-2 rounded-xl text-xs">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="calendar" class="w-3.5 h-3.5 text-brand-400 shrink-0"></i>
+            <span class="truncate">Додавання на <strong id="calc-date-banner-label"></strong></span>
+          </div>
+          <button id="btn-reset-to-today" type="button" class="shrink-0 text-brand-400 hover:text-brand-300 font-bold">Сьогодні</button>
+        </div>
+
+        <!-- Selected Day Progress Mini Card -->
+        <button id="card-progress-shortcut" type="button" class="w-full text-left bg-gradient-to-br from-brand-50 to-emerald-50/60 border border-brand-100 rounded-2xl p-3.5 active:scale-[0.99] transition">
+          <div class="flex items-baseline justify-between mb-2">
+            <div class="flex items-baseline gap-1.5">
+              <span id="mini-today-total" class="text-xl font-extrabold text-slate-900 tabular-nums">0</span>
+              <span class="text-xs font-medium text-slate-500">/ <span id="mini-goal">2000</span> ккал <span id="mini-day-label">сьогодні</span></span>
+            </div>
+            <span id="mini-remaining" class="text-xs font-semibold text-brand-700"></span>
+          </div>
+          <div class="w-full h-2 bg-white/90 rounded-full overflow-hidden border border-brand-100/70">
+            <div id="mini-progress-bar" class="h-full bg-brand-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </button>
+
+        <!-- Mode Switch -->
+        <div class="bg-slate-100 p-1 rounded-xl grid grid-cols-2 gap-1">
+          <button id="mode-db-btn" type="button" class="py-2 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-sm">
+            З моєї бази
+          </button>
+          <button id="mode-manual-btn" type="button" class="py-2 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+            Ввести вручну
+          </button>
+        </div>
+
+        <!-- Product Selection (DB mode) -->
+        <div id="calc-db-panel" class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label for="calc-search" class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Продукт</label>
+            <button id="btn-quick-add-food" type="button" class="text-xs font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1 py-0.5">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              Новий продукт
+            </button>
+          </div>
+
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            <input
+              id="calc-search"
+              type="text"
+              autocomplete="off"
+              placeholder="Пошук у моїй базі..."
+              class="w-full h-11 pl-10 pr-10 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 outline-none text-sm font-medium transition"
+            />
+            <button id="btn-clear-calc-search" type="button" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg hover:bg-slate-200/70 flex items-center justify-center text-slate-400" aria-label="Очистити пошук">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+
+            <!-- Dropdown Results -->
+            <div id="calc-dropdown" class="hidden absolute z-30 left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl shadow-slate-900/10 max-h-64 overflow-y-auto divide-y divide-slate-100"></div>
+          </div>
+
+          <!-- Selected Product Pill -->
+          <div id="selected-food-card" class="hidden flex items-center justify-between gap-3 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5">
+            <div class="min-w-0">
+              <p id="selected-food-name" class="text-sm font-bold text-slate-900 truncate"></p>
+              <p class="text-xs text-slate-500"><span id="selected-food-kcal" class="font-semibold text-brand-700"></span></p>
+            </div>
+            <button id="btn-edit-selected-food" type="button" class="shrink-0 w-9 h-9 rounded-lg bg-white border border-slate-200 hover:border-brand-300 flex items-center justify-center text-slate-500 hover:text-brand-600 transition" title="Змінити базову калорійність">
+              <i data-lucide="pencil" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Empty DB notice -->
+          <div id="empty-db-notice" class="hidden bg-slate-50 border border-dashed border-slate-200 rounded-xl px-3.5 py-3 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-800">База продуктів порожня</p>
+              <p class="text-[11px] text-slate-500">Додай перший продукт або введи ккал вручну.</p>
+            </div>
+            <button id="btn-empty-db-add" type="button" class="shrink-0 px-3 py-1.5 rounded-lg bg-brand-600 text-white text-xs font-bold hover:bg-brand-500 transition">
+              + Додати
+            </button>
+          </div>
+        </div>
+
+        <!-- Manual Input Panel -->
+        <div id="calc-manual-panel" class="hidden space-y-3">
+          <div>
+            <label for="manual-name" class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Назва (необов'язково)</label>
+            <input
+              id="manual-name"
+              type="text"
+              placeholder="Наприклад: Сирник домашній"
+              class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 outline-none text-sm font-medium transition"
+            />
+          </div>
+          <div>
+            <label for="manual-kcal100" class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1.5">Калорійність на 100 г</label>
+            <div class="relative">
+              <input
+                id="manual-kcal100"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="any"
+                placeholder="Наприклад: 240"
+                class="w-full h-12 pl-3.5 pr-14 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 outline-none text-lg font-bold text-slate-900 tabular-nums transition"
+              />
+              <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">ккал</span>
+            </div>
+          </div>
+          <button id="btn-save-manual-to-db" type="button" class="text-xs font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1.5">
+            <i data-lucide="bookmark-plus" class="w-4 h-4"></i>
+            Зберегти цей продукт у мою базу
+          </button>
+        </div>
+
+        <!-- Grams Input -->
+        <div class="space-y-2 pt-0.5">
+          <div class="flex items-center justify-between">
+            <label id="grams-input-label" for="grams-input" class="text-xs font-semibold text-slate-600 uppercase tracking-wide">Вага порції (грами)</label>
+            <span class="text-[11px] font-medium text-slate-400">Впиши або обери нижче</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-grams-minus" type="button" class="w-12 h-13 py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 transition flex items-center justify-center text-slate-700 shrink-0" aria-label="Мінус 10 г">
+              <i data-lucide="minus" class="w-5 h-5"></i>
+            </button>
+            <div class="relative flex-1">
+              <input
+                id="grams-input"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="any"
+                value="100"
+                placeholder="0"
+                class="w-full h-13 py-2.5 pl-4 pr-10 rounded-xl bg-slate-50 border-2 border-slate-200 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 outline-none text-center text-2xl font-extrabold text-slate-900 tabular-nums transition"
+              />
+              <span id="grams-unit-suffix" class="absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">г</span>
+            </div>
+            <button id="btn-grams-plus" type="button" class="w-12 h-13 py-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 transition flex items-center justify-center text-slate-700 shrink-0" aria-label="Плюс 10 г">
+              <i data-lucide="plus" class="w-5 h-5"></i>
+            </button>
+          </div>
+
+          <!-- Quick Amount Chips -->
+          <div id="gram-chips-wrap" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+        </div>
+
+        <!-- Result Card -->
+        <div class="rounded-2xl bg-slate-900 text-white p-4.5 p-5 shadow-lg shadow-slate-900/15">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-xs font-medium text-slate-400 mb-0.5">Результат</p>
+              <div class="flex items-baseline gap-2">
+                <span id="calc-result" class="text-4xl font-extrabold tracking-tight tabular-nums text-white">0</span>
+                <span class="text-base font-semibold text-brand-400">ккал</span>
+              </div>
+            </div>
+            <button id="btn-clear-grams" type="button" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-slate-200 transition">
+              Скинути
+            </button>
+          </div>
+          <p id="calc-formula" class="text-xs text-slate-400 mt-1.5 tabular-nums">100 г × 0 ккал / 100</p>
+
+          <button id="btn-add-entry" type="button" class="mt-4 w-full h-12 rounded-xl bg-brand-600 hover:bg-brand-500 active:scale-[0.98] transition text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span id="btn-add-entry-label">Додати до сьогоднішнього дня</span>
+          </button>
+        </div>
+
+        <!-- Recent Added Preview -->
+        <div id="calc-recent-wrap" class="hidden space-y-2">
+          <div class="flex items-center justify-between px-0.5">
+            <h2 id="calc-recent-title" class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Останні записи сьогодні</h2>
+            <button id="btn-see-all-today" type="button" class="text-xs font-semibold text-brand-600">Усі →</button>
+          </div>
+          <div id="calc-recent-list" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: DAY LOG -->
+      <section id="view-today" class="hidden space-y-4 fade-in">
+        <!-- Date Quick Bar -->
+        <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2 py-1.5">
+          <button id="btn-prev-day" type="button" class="w-9 h-9 rounded-lg hover:bg-white flex items-center justify-center text-slate-600 transition" aria-label="Попередній день">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+          </button>
+          <button id="btn-open-cal-from-day" type="button" class="flex items-center gap-1.5 text-sm font-bold text-slate-900 px-2 py-1 rounded-lg hover:bg-white transition">
+            <i data-lucide="calendar" class="w-4 h-4 text-brand-600"></i>
+            <span id="day-view-date-label" class="capitalize"></span>
+          </button>
+          <button id="btn-next-day" type="button" class="w-9 h-9 rounded-lg hover:bg-white flex items-center justify-center text-slate-600 transition" aria-label="Наступний день">
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Summary Card -->
+        <div class="rounded-2xl bg-slate-900 text-white p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <div>
+              <p id="today-card-subtitle" class="text-xs font-medium text-slate-400">З'їдено за день</p>
+              <p id="today-weight-badge" class="hidden text-[11px] font-semibold text-brand-300 mt-0.5"></p>
+              <div class="flex items-baseline gap-2 mt-0.5">
+                <span id="today-total" class="text-4xl font-extrabold tabular-nums">0</span>
+                <span class="text-sm font-medium text-slate-400">з <span id="today-goal">2000</span> ккал</span>
+              </div>
+            </div>
+            <button id="btn-edit-goal-today" type="button" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold flex items-center gap-1.5 transition">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              Ціль
+            </button>
+          </div>
+          <div class="space-y-1.5">
+            <div class="w-full h-2.5 bg-white/15 rounded-full overflow-hidden">
+              <div id="today-progress-bar" class="h-full bg-brand-500 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <div class="flex justify-between text-xs font-medium">
+              <span id="today-percent" class="text-slate-300 tabular-nums">0%</span>
+              <span id="today-remaining" class="text-brand-400 font-semibold tabular-nums">Залишилось 2000 ккал</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-900">Список за день (<span id="today-count">0</span>)</h2>
+          <button id="btn-clear-day" type="button" class="hidden text-xs font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1 py-1 px-2 rounded-lg hover:bg-rose-50 transition">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            Очистити день
+          </button>
+        </div>
+
+        <div id="today-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB 3: CALENDAR -->
+      <section id="view-calendar" class="hidden space-y-4 fade-in">
+        <!-- Month Switcher -->
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 id="cal-month-title" class="text-lg font-extrabold text-slate-900 capitalize leading-tight"></h2>
+            <p class="text-xs text-slate-500">Натисни на день, щоб переглянути або додати</p>
+          </div>
+          <div class="flex items-center gap-1">
+            <button id="btn-cal-prev-month" type="button" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 transition" aria-label="Попередній місяць">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <button id="btn-cal-today" type="button" class="px-2.5 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">Сьогодні</button>
+            <button id="btn-cal-next-month" type="button" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 transition" aria-label="Наступний місяць">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Monthly Stats -->
+        <div class="grid grid-cols-3 gap-2">
+          <div class="bg-slate-50 border border-slate-100 rounded-2xl p-3 text-center">
+            <p id="stat-days-logged" class="text-lg font-extrabold text-slate-900 tabular-nums">0</p>
+            <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5">Днів із записом</p>
+          </div>
+          <div class="bg-slate-50 border border-slate-100 rounded-2xl p-3 text-center">
+            <p id="stat-avg-kcal" class="text-lg font-extrabold text-slate-900 tabular-nums">0</p>
+            <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5">Середнє / день</p>
+          </div>
+          <div class="bg-brand-50 border border-brand-100 rounded-2xl p-3 text-center">
+            <p id="stat-days-ok" class="text-lg font-extrabold text-brand-700 tabular-nums">0</p>
+            <p class="text-[10px] font-semibold text-brand-700/80 uppercase tracking-wide mt-0.5">У межах норми</p>
+          </div>
+        </div>
+
+        <!-- Calendar Grid -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3 space-y-2">
+          <div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-400 pb-1">
+            <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Нд</span>
+          </div>
+          <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
+          <div class="flex items-center justify-center gap-4 pt-2 border-t border-slate-100 text-[10px] font-medium text-slate-500">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-brand-500"></span> У нормі</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Понад норму</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full border border-brand-500"></span> Сьогодні</span>
+          </div>
+        </div>
+
+        <!-- Selected Date Card inside Calendar -->
+        <div id="cal-selected-panel" class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p id="cal-selected-date-label" class="text-sm font-extrabold text-slate-900 capitalize"></p>
+              <p class="text-xs text-slate-500"><strong id="cal-selected-total" class="text-slate-900 tabular-nums">0</strong> / <span id="cal-selected-goal">2000</span> ккал<span id="cal-selected-weight" class="hidden ml-2 text-[11px] font-semibold text-brand-700"></span></p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-cal-open-day" type="button" class="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-xs font-bold text-slate-700 transition">
+                Деталі
+              </button>
+              <button id="btn-cal-add-here" type="button" class="px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-xs font-bold text-white transition">
+                + Додати
+              </button>
+            </div>
+          </div>
+          <div id="cal-selected-entries" class="space-y-1.5"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: FOODS DATABASE -->
+      <section id="view-foods" class="hidden space-y-4 fade-in">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-lg font-extrabold text-slate-900 leading-tight">База продуктів</h2>
+            <p class="text-xs text-slate-500">Калорійність на 100 г, мл або 1 шт</p>
+          </div>
+          <button id="btn-add-food" type="button" class="shrink-0 h-10 px-3.5 rounded-xl bg-brand-600 hover:bg-brand-500 active:scale-95 transition text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Додати
+          </button>
+        </div>
+
+        <!-- Search -->
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            id="foods-search"
+            type="text"
+            autocomplete="off"
+            placeholder="Пошук у базі..."
+            class="w-full h-11 pl-10 pr-10 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 outline-none text-sm font-medium transition"
+          />
+          <button id="btn-clear-foods-search" type="button" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg hover:bg-slate-200/70 flex items-center justify-center text-slate-400">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Categories -->
+        <div id="category-chips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+        <!-- Foods List -->
+        <div class="flex items-center justify-between text-xs text-slate-500 px-0.5">
+          <span>Знайдено: <strong id="foods-count" class="text-slate-800">0</strong></span>
+          <span>Натисни, щоб порахувати</span>
+        </div>
+        <div id="foods-list" class="space-y-2"></div>
+
+        <!-- Backup / Export-Import -->
+        <details class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 group">
+          <summary class="text-xs font-semibold text-slate-700 cursor-pointer list-none flex items-center justify-between">
+            <span class="flex items-center gap-2">
+              <i data-lucide="database" class="w-4 h-4 text-slate-500"></i>
+              Резервна копія бази продуктів
+            </span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform"></i>
+          </summary>
+          <div class="mt-3 pt-3 border-t border-slate-200 space-y-2.5">
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              Ваші продукти та записи по днях зберігаються локально в браузері. Можна експортувати або імпортувати список продуктів у JSON.
+            </p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-export-json" type="button" class="h-10 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                Експорт JSON
+              </button>
+              <label for="input-import-json" class="h-10 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-xs font-semibold text-slate-700 flex items-center justify-center gap-1.5 transition cursor-pointer">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                Імпорт JSON
+                <input id="input-import-json" type="file" accept=".json,application/json" class="hidden" />
+              </label>
+            </div>
+            <button id="btn-clear-db" type="button" class="w-full h-9 rounded-lg text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition">
+              Очистити всю базу продуктів
+            </button>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation (4 tabs) -->
+    <nav class="bottom-nav fixed sm:sticky bottom-0 left-0 right-0 z-20 bg-white/95 backdrop-blur border-t border-slate-100 safe-bottom" aria-label="Основна навігація">
+      <div class="max-w-[480px] mx-auto grid grid-cols-4 px-1.5 pt-1.5">
+        <button type="button" data-tab="calc" class="nav-btn flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-brand-600 transition">
+          <i data-lucide="calculator" class="w-5 h-5"></i>
+          <span class="text-[10px] font-bold">Калькулятор</span>
+        </button>
+        <button type="button" data-tab="today" class="nav-btn relative flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-slate-400 hover:text-slate-600 transition">
+          <div class="relative">
+            <i data-lucide="list-checks" class="w-5 h-5"></i>
+            <span id="nav-today-badge" class="hidden absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">0</span>
+          </div>
+          <span class="text-[10px] font-semibold">День</span>
+        </button>
+        <button type="button" data-tab="calendar" class="nav-btn flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-slate-400 hover:text-slate-600 transition">
+          <i data-lucide="calendar-days" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">Календар</span>
+        </button>
+        <button type="button" data-tab="foods" class="nav-btn flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-slate-400 hover:text-slate-600 transition">
+          <i data-lucide="book-open" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold">Продукти</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Toast -->
+    <div id="toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-20 sm:bottom-24 z-50 w-[calc(100%-32px)] max-w-[440px]">
+      <div class="bg-slate-900 text-white rounded-xl px-4 py-3 shadow-xl flex items-center justify-between gap-3 text-xs font-medium">
+        <span id="toast-message" class="truncate"></span>
+        <button id="toast-action" type="button" class="hidden shrink-0 text-brand-400 font-bold hover:text-brand-300"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Add / Edit Food -->
+  <div id="modal-food" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-0 sm:p-4 modal-backdrop">
+    <div class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl modal-sheet space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-food-title" class="text-base font-extrabold text-slate-900">Новий продукт</h3>
+        <button id="btn-close-food-modal" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="form-food" class="space-y-3.5">
+        <input type="hidden" id="food-form-id" />
+        <div>
+          <label for="food-form-name" class="block text-xs font-semibold text-slate-600 mb-1.5">Назва продукту</label>
+          <input
+            id="food-form-name"
+            type="text"
+            required
+            maxlength="80"
+            placeholder="Наприклад: Сир твердий Гауда"
+            class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 outline-none text-sm font-medium"
+          />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="food-form-baseqty" class="block text-xs font-semibold text-slate-600 mb-1.5">За яку кількість</label>
+            <input
+              id="food-form-baseqty"
+              type="number"
+              inputmode="decimal"
+              required
+              min="0.1"
+              max="10000"
+              step="any"
+              value="100"
+              class="w-full h-11 px-3.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white outline-none text-sm font-bold tabular-nums"
+            />
+          </div>
+          <div>
+            <label for="food-form-unit" class="block text-xs font-semibold text-slate-600 mb-1.5">Одиниця</label>
+            <select
+              id="food-form-unit"
+              class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white outline-none text-sm font-semibold text-slate-800"
+            >
+              <option value="г">г (грами)</option>
+              <option value="мл">мл (мілілітри)</option>
+              <option value="шт">шт (штуки)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label id="food-form-kcal-label" for="food-form-kcal" class="block text-xs font-semibold text-slate-600 mb-1.5">Калорії на 100 г</label>
+          <div class="relative">
+            <input
+              id="food-form-kcal"
+              type="number"
+              inputmode="decimal"
+              required
+              min="0"
+              max="10000"
+              step="any"
+              placeholder="Наприклад: 356"
+              class="w-full h-11 pl-3.5 pr-14 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white focus:ring-4 focus:ring-brand-500/10 outline-none text-base font-bold tabular-nums"
+            />
+            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">ккал</span>
+          </div>
+        </div>
+        <div>
+          <label for="food-form-category" class="block text-xs font-semibold text-slate-600 mb-1.5">Категорія</label>
+          <select
+            id="food-form-category"
+            class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-brand-500 focus:bg-white outline-none text-sm font-medium text-slate-800"
+          ></select>
+        </div>
+        <p id="food-form-error" class="hidden text-xs font-medium text-rose-600"></p>
+        <div class="flex gap-2 pt-1">
+          <button id="btn-cancel-food-modal" type="button" class="flex-1 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700 transition">Скасувати</button>
+          <button type="submit" class="flex-1 h-11 rounded-xl bg-brand-600 hover:bg-brand-500 text-sm font-bold text-white transition">Зберегти</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Daily Goal -->
+  <div id="modal-goal" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-0 sm:p-4 modal-backdrop">
+    <div class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl modal-sheet space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-slate-900">Денна норма калорій</h3>
+        <button id="btn-close-goal-modal" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="form-goal" class="space-y-3.5">
+        <div class="relative">
+          <input
+            id="goal-form-input"
+            type="number"
+            inputmode="numeric"
+            min="500"
+            max="10000"
+            step="50"
+            required
+            class="w-full h-14 pl-4 pr-16 rounded-xl bg-slate-50 border-2 border-slate-200 focus:border-brand-500 focus:bg-white outline-none text-center text-2xl font-extrabold tabular-nums"
+          />
+          <span class="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-semibold text-slate-400">ккал</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" data-goal="1500" class="goal-preset px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">1500</button>
+          <button type="button" data-goal="1800" class="goal-preset px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">1800</button>
+          <button type="button" data-goal="2000" class="goal-preset px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">2000</button>
+          <button type="button" data-goal="2200" class="goal-preset px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">2200</button>
+          <button type="button" data-goal="2500" class="goal-preset px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">2500</button>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button id="btn-cancel-goal-modal" type="button" class="flex-1 h-11 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700 transition">Скасувати</button>
+          <button type="submit" class="flex-1 h-11 rounded-xl bg-brand-600 hover:bg-brand-500 text-sm font-bold text-white transition">Зберегти</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Confirm Action -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 modal-backdrop">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl modal-sheet space-y-4 text-center">
+      <div class="w-11 h-11 rounded-full bg-rose-50 text-rose-600 mx-auto flex items-center justify-center">
+        <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+      </div>
+      <div class="space-y-1">
+        <h3 id="confirm-title" class="text-base font-extrabold text-slate-900">Підтвердження</h3>
+        <p id="confirm-text" class="text-xs text-slate-500 leading-relaxed"></p>
+      </div>
+      <div class="flex gap-2">
+        <button id="btn-confirm-cancel" type="button" class="flex-1 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition">Скасувати</button>
+        <button id="btn-confirm-ok" type="button" class="flex-1 h-10 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition">Підтвердити</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEYS = {
+        foods: 'kcal_app_foods_clean_v1',
+        entriesByDate: 'kcal_app_entries_by_date_clean_v1',
+        weightByDate: 'kcal_app_weight_by_date_clean_v1',
+        goal: 'kcal_app_goal_v1',
+        legacyEntries: 'kcal_app_entries_v1',
+        legacyDay: 'kcal_app_day_v1',
+      };
+
+      const CATEGORIES = [
+        "М'ясо та риба",
+        'Крупи та хліб',
+        'Овочі та фрукти',
+        'Молочні',
+        'Жири та горіхи',
+        'Солодощі та напої',
+        'Інше',
+      ];
+
+      const DEFAULT_FOODS = [];
+
+      function safeReadStorage(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) return fallback;
+          return JSON.parse(raw);
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function safeWriteStorage(key, value) {
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {
+          // Ignore storage quota/access errors
+        }
+      }
+
+      function toDateKey(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseDateKey(key) {
+        const parts = String(key).split('-').map(Number);
+        if (parts.length !== 3 || parts.some(n => !Number.isFinite(n))) return new Date();
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      function todayKey() {
+        return toDateKey(new Date());
+      }
+
+      function shiftDateKey(key, deltaDays) {
+        const d = parseDateKey(key);
+        d.setDate(d.getDate() + deltaDays);
+        return toDateKey(d);
+      }
+
+      function formatDateHuman(key, withWeekday = true) {
+        const d = parseDateKey(key);
+        try {
+          return d.toLocaleDateString('uk-UA', withWeekday
+            ? { weekday: 'short', day: 'numeric', month: 'long' }
+            : { day: 'numeric', month: 'long' }
+          );
+        } catch (e) {
+          return key;
+        }
+      }
+
+      function formatMonthTitle(year, monthIndex) {
+        const d = new Date(year, monthIndex, 1);
+        try {
+          return d.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
+        } catch (e) {
+          return `${year}-${monthIndex + 1}`;
+        }
+      }
+
+      function round1(num) {
+        if (!Number.isFinite(num)) return 0;
+        return Math.round(num * 10) / 10;
+      }
+
+      function formatNum(num) {
+        const r = round1(num);
+        return Number.isInteger(r) ? String(r) : r.toFixed(1).replace('.', ',');
+      }
+
+      function getFoodUnit(food) {
+        return (food && (food.unit === 'мл' || food.unit === 'шт')) ? food.unit : 'г';
+      }
+
+      function getFoodBaseQty(food) {
+        const b = food ? parseFloat(food.baseQty) : 100;
+        return Number.isFinite(b) && b > 0 ? b : (getFoodUnit(food) === 'шт' ? 1 : 100);
+      }
+
+      function calcKcal(amount, kcalPerBase, baseQty = 100) {
+        const a = parseFloat(amount);
+        const k = parseFloat(kcalPerBase);
+        const b = parseFloat(baseQty);
+        if (!Number.isFinite(a) || !Number.isFinite(k) || !Number.isFinite(b) || a <= 0 || k < 0 || b <= 0) return 0;
+        return round1((a * k) / b);
+      }
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      const SEED_WEIGHTS = {};
+
+      function seedEntry(id, foodName, grams, unit, kcal, meal) {
+        const g = parseFloat(grams) || 0;
+        const k = parseFloat(kcal) || 0;
+        const baseQty = unit === 'шт' ? 1 : 100;
+        const kcalPerBase = g > 0 ? Math.round((k * baseQty / g) * 10) / 10 : k;
+        return {
+          id,
+          foodId: 'seed',
+          foodName,
+          kcalPer100: kcalPerBase,
+          baseQty,
+          unit,
+          grams: g,
+          kcal: k,
+          time: meal,
+        };
+      }
+
+      const SEED_ENTRIES_BY_DATE = {};
+
+      // Load or seed entriesByDate
+      let initialEntriesByDate = safeReadStorage(STORAGE_KEYS.entriesByDate, null);
+      if (!initialEntriesByDate || typeof initialEntriesByDate !== 'object') {
+        initialEntriesByDate = JSON.parse(JSON.stringify(SEED_ENTRIES_BY_DATE));
+        safeWriteStorage(STORAGE_KEYS.entriesByDate, initialEntriesByDate);
+      }
+
+      let initialWeightsByDate = safeReadStorage(STORAGE_KEYS.weightByDate, null);
+      if (!initialWeightsByDate || typeof initialWeightsByDate !== 'object') {
+        initialWeightsByDate = { ...SEED_WEIGHTS };
+        safeWriteStorage(STORAGE_KEYS.weightByDate, initialWeightsByDate);
+      }
+
+      const loadedFoods = safeReadStorage(STORAGE_KEYS.foods, null);
+      const nowDate = new Date();
+
+      const state = {
+        activeTab: 'calc',
+        calcMode: 'db', // 'db' | 'manual'
+        foods: Array.isArray(loadedFoods) ? loadedFoods : DEFAULT_FOODS.map(f => ({ ...f })),
+        entriesByDate: initialEntriesByDate,
+        weightByDate: initialWeightsByDate,
+        selectedDate: todayKey(),
+        calYear: nowDate.getFullYear(),
+        calMonth: nowDate.getMonth(),
+        dailyGoal: Math.max(500, parseInt(safeReadStorage(STORAGE_KEYS.goal, 2000), 10) || 2000),
+        selectedFoodId: null,
+        activeCategory: 'Усі',
+        toastTimer: null,
+        confirmCallback: null,
+      };
+      state.selectedFoodId = state.foods[0] ? state.foods[0].id : null;
+
+      function getEntries(dateKey) {
+        const arr = state.entriesByDate[dateKey];
+        return Array.isArray(arr) ? arr : [];
+      }
+
+      function setEntries(dateKey, arr) {
+        if (arr.length === 0) {
+          delete state.entriesByDate[dateKey];
+        } else {
+          state.entriesByDate[dateKey] = arr;
+        }
+        persistEntries();
+      }
+
+      function getDayTotal(dateKey) {
+        return round1(getEntries(dateKey).reduce((sum, item) => sum + (Number(item.kcal) || 0), 0));
+      }
+
+      function persistFoods() {
+        safeWriteStorage(STORAGE_KEYS.foods, state.foods);
+      }
+      function persistEntries() {
+        safeWriteStorage(STORAGE_KEYS.entriesByDate, state.entriesByDate);
+      }
+      function persistGoal() {
+        safeWriteStorage(STORAGE_KEYS.goal, state.dailyGoal);
+      }
+
+      const $ = (id) => document.getElementById(id);
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function showToast(message, actionLabel, actionFn) {
+        const toast = $('toast');
+        const msgEl = $('toast-message');
+        const actEl = $('toast-action');
+        if (state.toastTimer) clearTimeout(state.toastTimer);
+
+        msgEl.textContent = message;
+        if (actionLabel && typeof actionFn === 'function') {
+          actEl.textContent = actionLabel;
+          actEl.classList.remove('hidden');
+          actEl.onclick = () => {
+            actionFn();
+            toast.classList.add('hidden');
+          };
+        } else {
+          actEl.classList.add('hidden');
+          actEl.onclick = null;
+        }
+        toast.classList.remove('hidden');
+        state.toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 3200);
+      }
+
+      function openConfirm({ title, text, confirmText = 'Підтвердити', onConfirm }) {
+        $('confirm-title').textContent = title;
+        $('confirm-text').textContent = text;
+        $('btn-confirm-ok').textContent = confirmText;
+        state.confirmCallback = onConfirm;
+        $('modal-confirm').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        state.confirmCallback = null;
+        $('modal-confirm').classList.add('hidden');
+      }
+
+      function getSelectedFood() {
+        return state.foods.find(f => f.id === state.selectedFoodId) || state.foods[0] || null;
+      }
+
+      function renderDateHeader() {
+        const now = new Date();
+        try {
+          $('header-date').textContent = now.toLocaleDateString('uk-UA', {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+          });
+        } catch (e) {
+          $('header-date').textContent = todayKey();
+        }
+      }
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        ['calc', 'today', 'calendar', 'foods'].forEach(name => {
+          $(`view-${name}`).classList.toggle('hidden', name !== tab);
+        });
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          const isActive = btn.dataset.tab === tab;
+          btn.classList.toggle('text-brand-600', isActive);
+          btn.classList.toggle('text-slate-400', !isActive);
+          const span = btn.querySelector('span:last-child');
+          if (span) {
+            span.classList.toggle('font-bold', isActive);
+            span.classList.toggle('font-semibold', !isActive);
+          }
+        });
+        renderAll();
+      }
+
+      function setCalcMode(mode) {
+        state.calcMode = mode;
+        const isDb = mode === 'db';
+        $('calc-db-panel').classList.toggle('hidden', !isDb);
+        $('calc-manual-panel').classList.toggle('hidden', isDb);
+        $('mode-db-btn').className = isDb
+          ? 'py-2 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-sm'
+          : 'py-2 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+        $('mode-manual-btn').className = !isDb
+          ? 'py-2 rounded-lg text-xs font-semibold transition bg-white text-slate-900 shadow-sm'
+          : 'py-2 rounded-lg text-xs font-semibold transition text-slate-600 hover:text-slate-900';
+        updateCalcResult();
+      }
+
+      function getActiveCalcMeta() {
+        if (state.calcMode === 'db') {
+          const food = getSelectedFood();
+          if (food) {
+            return { unit: getFoodUnit(food), baseQty: getFoodBaseQty(food), kcal: food.kcal, food };
+          }
+        }
+        const manualKcal = parseFloat($('manual-kcal100').value);
+        return { unit: 'г', baseQty: 100, kcal: (Number.isFinite(manualKcal) && manualKcal >= 0) ? manualKcal : 0, food: null };
+      }
+
+      function updateGramChips(unit = 'г') {
+        const presets = unit === 'шт' ? [1, 2, 3, 4, 5] : (unit === 'мл' ? [100, 200, 250, 330, 500] : [50, 100, 150, 200, 250, 300]);
+        const currentVal = parseFloat($('grams-input').value);
+        const wrap = $('gram-chips-wrap');
+        wrap.innerHTML = presets.map(v => {
+          const active = Number.isFinite(currentVal) && currentVal === v;
+          const cls = active
+            ? 'gram-chip px-3 py-1.5 rounded-lg text-xs font-semibold border border-brand-500 bg-brand-50 text-brand-700 active:scale-95 transition shrink-0'
+            : 'gram-chip px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:border-brand-400 active:scale-95 transition shrink-0';
+          return `<button type="button" data-grams="${v}" class="${cls}">${v} ${unit}</button>`;
+        }).join('');
+        wrap.querySelectorAll('.gram-chip').forEach(chip => {
+          chip.addEventListener('click', () => {
+            $('grams-input').value = chip.dataset.grams;
+            updateCalcResult();
+          });
+        });
+      }
+
+      function updateCalcResult() {
+        const amount = parseFloat($('grams-input').value);
+        const meta = getActiveCalcMeta();
+
+        if (state.calcMode === 'db') {
+          if (meta.food) {
+            state.selectedFoodId = meta.food.id;
+            $('selected-food-card').classList.remove('hidden');
+            $('empty-db-notice').classList.add('hidden');
+            $('selected-food-name').textContent = meta.food.name;
+            $('selected-food-kcal').textContent = `${formatNum(meta.kcal)} ккал на ${formatNum(meta.baseQty)} ${meta.unit}`;
+          } else {
+            $('selected-food-card').classList.add('hidden');
+            $('empty-db-notice').classList.remove('hidden');
+          }
+        }
+
+        $('grams-unit-suffix').textContent = meta.unit;
+        $('grams-input-label').textContent = meta.unit === 'шт'
+          ? 'Кількість (штуки)'
+          : (meta.unit === 'мл' ? "Об'єм порції (мл)" : 'Вага порції (грами)');
+
+        const safeAmount = Number.isFinite(amount) && amount > 0 ? amount : 0;
+        const result = calcKcal(safeAmount, meta.kcal, meta.baseQty);
+        $('calc-result').textContent = formatNum(result);
+        $('calc-formula').textContent = `${formatNum(safeAmount)} ${meta.unit} × ${formatNum(meta.kcal)} ккал / ${formatNum(meta.baseQty)} ${meta.unit}`;
+        updateGramChips(meta.unit);
+      }
+
+      function renderCalcDropdown(query) {
+        const dd = $('calc-dropdown');
+        const q = query.trim().toLowerCase();
+        const matches = state.foods
+          .filter(f => !q || f.name.toLowerCase().includes(q) || (f.category && f.category.toLowerCase().includes(q)))
+          .slice(0, 15);
+
+        let html = '';
+        if (matches.length > 0) {
+          html += matches.map(f => {
+            const isSelected = f.id === state.selectedFoodId;
+            return `
+              <button type="button" data-pick-food="${escapeHtml(f.id)}" class="w-full px-4 py-3 text-left flex items-center justify-between gap-2 hover:bg-brand-50/70 transition ${isSelected ? 'bg-brand-50/50' : ''}">
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-slate-900 truncate">${escapeHtml(f.name)}</p>
+                  <p class="text-[11px] text-slate-500">${escapeHtml(f.category || 'Інше')}</p>
+                </div>
+                <span class="shrink-0 text-[11px] font-bold text-brand-700 bg-brand-50 border border-brand-100 px-2 py-1 rounded-lg tabular-nums">${formatNum(f.kcal)} ккал/${formatNum(getFoodBaseQty(f))}${getFoodUnit(f)}</span>
+              </button>
+            `;
+          }).join('');
+        } else {
+          const label = query.trim() ? `Продукт «${escapeHtml(query.trim())}» не знайдено` : 'База продуктів поки порожня';
+          html += `
+            <div class="px-4 py-3.5 text-center">
+              <p class="text-xs text-slate-500 mb-2">${label}</p>
+              <button type="button" id="btn-dd-add-new" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-500 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                Додати у базу
+              </button>
+            </div>
+          `;
+        }
+        dd.innerHTML = html;
+        dd.classList.remove('hidden');
+        refreshIcons();
+
+        dd.querySelectorAll('[data-pick-food]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedFoodId = btn.dataset.pickFood;
+            const picked = getSelectedFood();
+            if (picked) $('grams-input').value = String(getFoodBaseQty(picked));
+            $('calc-search').value = '';
+            $('btn-clear-calc-search').classList.add('hidden');
+            dd.classList.add('hidden');
+            updateCalcResult();
+          });
+        });
+        const addNewBtn = $('btn-dd-add-new');
+        if (addNewBtn) {
+          addNewBtn.addEventListener('click', () => {
+            dd.classList.add('hidden');
+            openFoodModal(null, query.trim());
+          });
+        }
+      }
+
+      function renderProgress() {
+        const isToday = state.selectedDate === todayKey();
+        const total = getDayTotal(state.selectedDate);
+        const goal = state.dailyGoal || 2000;
+        const pct = Math.min(100, Math.round((total / goal) * 100));
+        const diff = round1(goal - total);
+
+        $('header-goal-label').textContent = `${formatNum(goal)} ккал`;
+        $('mini-today-total').textContent = formatNum(total);
+        $('mini-goal').textContent = formatNum(goal);
+        $('mini-day-label').textContent = isToday ? 'сьогодні' : formatDateHuman(state.selectedDate, false);
+        $('mini-progress-bar').style.width = `${pct}%`;
+
+        // Active date banner in calculator
+        const banner = $('calc-date-banner');
+        if (isToday) {
+          banner.classList.add('hidden');
+          banner.classList.remove('flex');
+          $('btn-add-entry-label').textContent = 'Додати до сьогоднішнього дня';
+          $('calc-recent-title').textContent = 'Останні записи сьогодні';
+          $('today-card-subtitle').textContent = "З'їдено сьогодні";
+          $('day-view-date-label').textContent = `Сьогодні, ${formatDateHuman(state.selectedDate, false)}`;
+        } else {
+          const shortHuman = formatDateHuman(state.selectedDate, false);
+          banner.classList.remove('hidden');
+          banner.classList.add('flex');
+          $('calc-date-banner-label').textContent = shortHuman;
+          $('btn-add-entry-label').textContent = `Додати на ${shortHuman}`;
+          $('calc-recent-title').textContent = `Останні записи (${shortHuman})`;
+          $('today-card-subtitle').textContent = `З'їдено (${shortHuman})`;
+          $('day-view-date-label').textContent = formatDateHuman(state.selectedDate, true);
+        }
+
+        $('today-total').textContent = formatNum(total);
+        $('today-goal').textContent = formatNum(goal);
+        const wToday = state.weightByDate[state.selectedDate];
+        const wBadge = $('today-weight-badge');
+        if (wToday) {
+          wBadge.textContent = `Вага: ${formatNum(wToday)} кг`;
+          wBadge.classList.remove('hidden');
+        } else {
+          wBadge.classList.add('hidden');
+        }
+        $('today-progress-bar').style.width = `${pct}%`;
+        $('today-percent').textContent = `${pct}%`;
+
+        const over = diff < 0;
+        $('mini-progress-bar').className = over
+          ? 'h-full bg-amber-500 rounded-full transition-all duration-300'
+          : 'h-full bg-brand-600 rounded-full transition-all duration-300';
+        $('today-progress-bar').className = over
+          ? 'h-full bg-amber-500 rounded-full transition-all duration-300'
+          : 'h-full bg-brand-500 rounded-full transition-all duration-300';
+
+        if (over) {
+          const txt = `Понад норму: +${formatNum(Math.abs(diff))} ккал`;
+          $('mini-remaining').textContent = `+${formatNum(Math.abs(diff))} понад`;
+          $('mini-remaining').className = 'text-xs font-semibold text-amber-600';
+          $('today-remaining').textContent = txt;
+          $('today-remaining').className = 'text-amber-400 font-semibold tabular-nums';
+        } else {
+          const txt = `Залишилось ${formatNum(diff)} ккал`;
+          $('mini-remaining').textContent = txt;
+          $('mini-remaining').className = 'text-xs font-semibold text-brand-700';
+          $('today-remaining').textContent = txt;
+          $('today-remaining').className = 'text-brand-400 font-semibold tabular-nums';
+        }
+
+        const badge = $('nav-today-badge');
+        const todayCount = getEntries(state.selectedDate).length;
+        if (todayCount > 0) {
+          badge.textContent = todayCount > 99 ? '99+' : String(todayCount);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+
+      function renderTodayList() {
+        const list = $('today-list');
+        const entries = getEntries(state.selectedDate);
+        const count = entries.length;
+        $('today-count').textContent = String(count);
+        $('btn-clear-day').classList.toggle('hidden', count === 0);
+
+        const recentWrap = $('calc-recent-wrap');
+        const recentList = $('calc-recent-list');
+        if (count > 0) {
+          recentWrap.classList.remove('hidden');
+          const top3 = entries.slice(0, 3);
+          recentList.innerHTML = top3.map(e => `
+            <div class="flex items-center justify-between gap-2 bg-slate-50 border border-slate-100 rounded-xl px-3.5 py-2.5">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(e.foodName)}</p>
+                <p class="text-[11px] text-slate-500 tabular-nums">${formatNum(e.grams)} ${escapeHtml(e.unit || 'г')} • ${escapeHtml(e.time || '')}</p>
+              </div>
+              <span class="shrink-0 text-xs font-extrabold text-slate-900 tabular-nums">${formatNum(e.kcal)} ккал</span>
+            </div>
+          `).join('');
+        } else {
+          recentWrap.classList.add('hidden');
+          recentList.innerHTML = '';
+        }
+
+        if (count === 0) {
+          const isToday = state.selectedDate === todayKey();
+          list.innerHTML = `
+            <div class="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-8 text-center space-y-2.5">
+              <div class="w-11 h-11 rounded-2xl bg-white border border-slate-200 mx-auto flex items-center justify-center text-slate-400">
+                <i data-lucide="utensils" class="w-5 h-5"></i>
+              </div>
+              <p class="text-sm font-bold text-slate-800">Записів поки немає</p>
+              <p class="text-xs text-slate-500 max-w-[240px] mx-auto">${isToday ? 'Порахуй першу страву в калькуляторі та додай її сюди.' : 'На обрану дату ще нічого не записано.'}</p>
+              <button type="button" id="btn-empty-go-calc" class="mt-1 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-500 transition">
+                Перейти в калькулятор
+              </button>
+            </div>
+          `;
+          refreshIcons();
+          const goCalc = $('btn-empty-go-calc');
+          if (goCalc) goCalc.addEventListener('click', () => switchTab('calc'));
+          return;
+        }
+
+        list.innerHTML = entries.map(e => `
+          <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(e.foodName)}</p>
+                <p class="text-[11px] text-slate-500 tabular-nums">${formatNum(e.kcalPer100)} ккал/${formatNum(e.baseQty || 100)} ${escapeHtml(e.unit || 'г')} • ${escapeHtml(e.time || '')}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-sm font-extrabold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg tabular-nums">${formatNum(e.kcal)} ккал</span>
+                <button type="button" data-del-entry="${escapeHtml(e.id)}" class="w-8 h-8 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center transition" aria-label="Видалити запис">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-medium text-slate-400">${e.unit === 'шт' ? 'К-сть:' : 'Порція:'}</span>
+              <div class="inline-flex items-center bg-slate-100 rounded-lg p-0.5 gap-1">
+                <button type="button" data-step-entry="${escapeHtml(e.id)}" data-delta="${e.unit === 'шт' ? -1 : -10}" class="w-8 h-8 rounded-md bg-white hover:bg-slate-50 flex items-center justify-center text-slate-700 shadow-sm active:scale-95 transition">
+                  <i data-lucide="minus" class="w-3.5 h-3.5"></i>
+                </button>
+                <input type="number" inputmode="decimal" min="0" step="any" data-input-entry="${escapeHtml(e.id)}" value="${e.grams}" class="w-16 h-8 text-center text-xs font-bold text-slate-900 bg-transparent outline-none tabular-nums" />
+                <span class="text-[11px] font-semibold text-slate-400 pr-1">${escapeHtml(e.unit || 'г')}</span>
+                <button type="button" data-step-entry="${escapeHtml(e.id)}" data-delta="${e.unit === 'шт' ? 1 : 10}" class="w-8 h-8 rounded-md bg-white hover:bg-slate-50 flex items-center justify-center text-slate-700 shadow-sm active:scale-95 transition">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+
+        refreshIcons();
+
+        list.querySelectorAll('[data-del-entry]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.delEntry;
+            const dateKey = state.selectedDate;
+            const cur = getEntries(dateKey).slice();
+            const idx = cur.findIndex(x => x.id === id);
+            if (idx === -1) return;
+            const removed = cur[idx];
+            cur.splice(idx, 1);
+            setEntries(dateKey, cur);
+            renderAll();
+            showToast(`Видалено: ${removed.foodName}`, 'Повернути', () => {
+              const restored = getEntries(dateKey).slice();
+              restored.splice(idx, 0, removed);
+              setEntries(dateKey, restored);
+              renderAll();
+            });
+          });
+        });
+
+        list.querySelectorAll('[data-step-entry]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.stepEntry;
+            const delta = parseFloat(btn.dataset.delta);
+            const cur = getEntries(state.selectedDate).slice();
+            const item = cur.find(x => x.id === id);
+            if (!item) return;
+            item.grams = Math.max(0, round1(item.grams + delta));
+            item.kcal = calcKcal(item.grams, item.kcalPer100, item.baseQty || 100);
+            setEntries(state.selectedDate, cur);
+            renderAll();
+          });
+        });
+
+        list.querySelectorAll('[data-input-entry]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const id = inp.dataset.inputEntry;
+            const cur = getEntries(state.selectedDate).slice();
+            const item = cur.find(x => x.id === id);
+            if (!item) return;
+            const val = parseFloat(inp.value);
+            item.grams = Number.isFinite(val) && val >= 0 ? round1(val) : 0;
+            item.kcal = calcKcal(item.grams, item.kcalPer100, item.baseQty || 100);
+            setEntries(state.selectedDate, cur);
+            renderAll();
+          });
+        });
+      }
+
+      // CALENDAR RENDERING
+      function renderCalendar() {
+        const year = state.calYear;
+        const month = state.calMonth;
+        $('cal-month-title').textContent = formatMonthTitle(year, month);
+
+        const firstDay = new Date(year, month, 1);
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        // Monday-first weekday index (0=Mon ... 6=Sun)
+        const startOffset = (firstDay.getDay() + 6) % 7;
+        const today = todayKey();
+        const goal = state.dailyGoal || 2000;
+
+        let loggedDays = 0;
+        let okDays = 0;
+        let sumLogged = 0;
+
+        let cellsHtml = '';
+        for (let i = 0; i < startOffset; i++) {
+          cellsHtml += `<div class="h-12"></div>`;
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const dKey = toDateKey(new Date(year, month, day));
+          const total = getDayTotal(dKey);
+          const hasEntries = getEntries(dKey).length > 0;
+          const isSelected = dKey === state.selectedDate;
+          const isToday = dKey === today;
+          const isOver = total > goal;
+
+          if (hasEntries) {
+            loggedDays++;
+            sumLogged += total;
+            if (!isOver) okDays++;
+          }
+
+          let btnClass = 'h-12 rounded-xl flex flex-col items-center justify-center relative transition active:scale-95 ';
+          if (isSelected) {
+            btnClass += 'bg-slate-900 text-white shadow-sm';
+          } else if (isToday) {
+            btnClass += 'bg-brand-50 text-brand-700 ring-1 ring-brand-500';
+          } else if (hasEntries) {
+            btnClass += isOver ? 'bg-amber-50/70 text-slate-900 hover:bg-amber-100/70' : 'bg-brand-50/60 text-slate-900 hover:bg-brand-100/60';
+          } else {
+            btnClass += 'hover:bg-slate-100 text-slate-700';
+          }
+
+          const dotHtml = hasEntries
+            ? `<span class="w-1.5 h-1.5 rounded-full mt-0.5 ${isOver ? 'bg-amber-500' : 'bg-brand-500'}"></span>`
+            : `<span class="text-[9px] leading-none text-transparent mt-0.5">.</span>`;
+
+          const kcalSub = hasEntries
+            ? `<span class="text-[9px] font-bold tabular-nums leading-none mt-0.5 ${isSelected ? 'text-slate-300' : (isOver ? 'text-amber-700' : 'text-brand-700')}">${Math.round(total)}</span>`
+            : dotHtml;
+
+          cellsHtml += `
+            <button type="button" data-cal-day="${dKey}" class="${btnClass}">
+              <span class="text-xs font-bold leading-none tabular-nums">${day}</span>
+              ${kcalSub}
+            </button>
+          `;
+        }
+
+        $('cal-grid').innerHTML = cellsHtml;
+        $('stat-days-logged').textContent = String(loggedDays);
+        $('stat-avg-kcal').textContent = loggedDays > 0 ? String(Math.round(sumLogged / loggedDays)) : '0';
+        $('stat-days-ok').textContent = String(okDays);
+
+        $('cal-grid').querySelectorAll('[data-cal-day]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedDate = btn.dataset.calDay;
+            renderAll();
+          });
+        });
+
+        // Selected date preview inside calendar
+        const selEntries = getEntries(state.selectedDate);
+        const selTotal = getDayTotal(state.selectedDate);
+        const isSelToday = state.selectedDate === today;
+        $('cal-selected-date-label').textContent = isSelToday
+          ? `Сьогодні, ${formatDateHuman(state.selectedDate, false)}`
+          : formatDateHuman(state.selectedDate, true);
+        $('cal-selected-total').textContent = formatNum(selTotal);
+        $('cal-selected-goal').textContent = formatNum(goal);
+        const wSel = state.weightByDate[state.selectedDate];
+        const wSelEl = $('cal-selected-weight');
+        if (wSel) {
+          wSelEl.textContent = `• ${formatNum(wSel)} кг`;
+          wSelEl.classList.remove('hidden');
+        } else {
+          wSelEl.classList.add('hidden');
+        }
+
+        const previewEl = $('cal-selected-entries');
+        if (selEntries.length === 0) {
+          previewEl.innerHTML = `<p class="text-xs text-slate-500 py-1">Немає записів за цей день.</p>`;
+        } else {
+          previewEl.innerHTML = selEntries.slice(0, 5).map(e => `
+            <div class="flex items-center justify-between gap-2 bg-white border border-slate-100 rounded-xl px-3 py-2">
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(e.foodName)}</p>
+                <p class="text-[10px] text-slate-500 tabular-nums">${formatNum(e.grams)} ${escapeHtml(e.unit || 'г')}</p>
+              </div>
+              <span class="shrink-0 text-xs font-bold text-slate-900 tabular-nums">${formatNum(e.kcal)} ккал</span>
+            </div>
+          `).join('') + (selEntries.length > 5
+            ? `<p class="text-[11px] font-medium text-slate-500 text-center pt-1">І ще ${selEntries.length - 5} — натисни «Деталі»</p>`
+            : ''
+          );
+        }
+      }
+
+      function renderCategoryChips() {
+        const allCats = ['Усі', ...CATEGORIES];
+        const wrap = $('category-chips');
+        wrap.innerHTML = allCats.map(cat => {
+          const active = state.activeCategory === cat;
+          return `
+            <button type="button" data-cat="${escapeHtml(cat)}" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition border ${
+              active
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300'
+            }">${escapeHtml(cat)}</button>
+          `;
+        }).join('');
+
+        wrap.querySelectorAll('[data-cat]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.activeCategory = btn.dataset.cat;
+            renderFoodsList();
+            renderCategoryChips();
+          });
+        });
+      }
+
+      function renderFoodsList() {
+        const q = $('foods-search').value.trim().toLowerCase();
+        const filtered = state.foods.filter(f => {
+          const catOk = state.activeCategory === 'Усі' || f.category === state.activeCategory;
+          const qOk = !q || f.name.toLowerCase().includes(q);
+          return catOk && qOk;
+        });
+
+        $('foods-count').textContent = String(filtered.length);
+        const list = $('foods-list');
+
+        if (filtered.length === 0) {
+          const emptyMsg = state.foods.length === 0
+            ? 'Список продуктів очищено — готово до твого списку.'
+            : 'Додай потрібний продукт у базу — він одразу з\'явиться в калькуляторі.';
+          list.innerHTML = `
+            <div class="bg-slate-50 border border-dashed border-slate-200 rounded-2xl p-6 text-center space-y-2">
+              <p class="text-sm font-bold text-slate-700">${state.foods.length === 0 ? 'База продуктів порожня' : 'Нічого не знайдено'}</p>
+              <p class="text-xs text-slate-500">${emptyMsg}</p>
+              <button type="button" id="btn-empty-add-food" class="mt-1 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold hover:bg-brand-500 transition">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                Додати ${q ? `«${escapeHtml(q)}»` : 'продукт'}
+              </button>
+            </div>
+          `;
+          refreshIcons();
+          const btn = $('btn-empty-add-food');
+          if (btn) btn.addEventListener('click', () => openFoodModal(null, $('foods-search').value.trim()));
+          return;
+        }
+
+        list.innerHTML = filtered.map(f => `
+          <div class="bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 hover:border-brand-200 transition">
+            <button type="button" data-use-food="${escapeHtml(f.id)}" class="flex-1 min-w-0 text-left py-0.5">
+              <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(f.name)}</p>
+              <p class="text-[11px] text-slate-500">${escapeHtml(f.category || 'Інше')}</p>
+            </button>
+            <div class="flex items-center gap-1 shrink-0">
+              <span class="text-[11px] font-bold text-brand-700 bg-brand-50 px-2 py-1 rounded-lg tabular-nums mr-1">${formatNum(f.kcal)}/${formatNum(getFoodBaseQty(f))}${getFoodUnit(f)}</span>
+              <button type="button" data-edit-food="${escapeHtml(f.id)}" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center transition" aria-label="Редагувати">
+                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-del-food="${escapeHtml(f.id)}" class="w-8 h-8 rounded-lg hover:bg-rose-50 text-slate-400 hover:text-rose-600 flex items-center justify-center transition" aria-label="Видалити">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+        refreshIcons();
+
+        list.querySelectorAll('[data-use-food]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedFoodId = btn.dataset.useFood;
+            const picked = getSelectedFood();
+            if (picked) $('grams-input').value = String(getFoodBaseQty(picked));
+            setCalcMode('db');
+            switchTab('calc');
+            showToast('Продукт вибрано в калькуляторі');
+          });
+        });
+
+        list.querySelectorAll('[data-edit-food]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const food = state.foods.find(x => x.id === btn.dataset.editFood);
+            if (food) openFoodModal(food);
+          });
+        });
+
+        list.querySelectorAll('[data-del-food]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.delFood;
+            const idx = state.foods.findIndex(x => x.id === id);
+            if (idx === -1) return;
+            const removed = state.foods[idx];
+            state.foods.splice(idx, 1);
+            if (state.selectedFoodId === id) {
+              state.selectedFoodId = state.foods[0] ? state.foods[0].id : null;
+            }
+            persistFoods();
+            renderAll();
+            showToast(`Видалено з бази: ${removed.name}`, 'Повернути', () => {
+              state.foods.splice(idx, 0, removed);
+              persistFoods();
+              renderAll();
+            });
+          });
+        });
+      }
+
+      function populateCategorySelect() {
+        $('food-form-category').innerHTML = CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      }
+
+      function syncFoodModalKcalLabel() {
+        const b = $('food-form-baseqty').value || '100';
+        const u = $('food-form-unit').value || 'г';
+        $('food-form-kcal-label').textContent = `Калорії на ${b} ${u}`;
+      }
+
+      function openFoodModal(food = null, prefillName = '', prefillKcal = '') {
+        $('food-form-error').classList.add('hidden');
+        if (food) {
+          $('modal-food-title').textContent = 'Редагувати продукт';
+          $('food-form-id').value = food.id;
+          $('food-form-name').value = food.name;
+          $('food-form-kcal').value = String(food.kcal);
+          $('food-form-baseqty').value = String(getFoodBaseQty(food));
+          $('food-form-unit').value = getFoodUnit(food);
+          $('food-form-category').value = CATEGORIES.includes(food.category) ? food.category : 'Інше';
+        } else {
+          $('modal-food-title').textContent = 'Новий продукт';
+          $('food-form-id').value = '';
+          $('food-form-name').value = prefillName || '';
+          $('food-form-kcal').value = prefillKcal !== '' ? String(prefillKcal) : '';
+          $('food-form-baseqty').value = '100';
+          $('food-form-unit').value = 'г';
+          $('food-form-category').value = 'Інше';
+        }
+        syncFoodModalKcalLabel();
+        $('modal-food').classList.remove('hidden');
+        setTimeout(() => {
+          if (!prefillName && !food) $('food-form-name').focus();
+          else $('food-form-kcal').focus();
+        }, 50);
+      }
+
+      function closeFoodModal() {
+        $('modal-food').classList.add('hidden');
+      }
+
+      function openGoalModal() {
+        $('goal-form-input').value = String(state.dailyGoal);
+        $('modal-goal').classList.remove('hidden');
+      }
+
+      function closeGoalModal() {
+        $('modal-goal').classList.add('hidden');
+      }
+
+      function renderAll() {
+        renderProgress();
+        updateCalcResult();
+        renderTodayList();
+        renderCalendar();
+        renderCategoryChips();
+        renderFoodsList();
+      }
+
+      function bindEvents() {
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+        $('card-progress-shortcut').addEventListener('click', () => switchTab('today'));
+        $('btn-see-all-today').addEventListener('click', () => switchTab('today'));
+        $('btn-reset-to-today').addEventListener('click', () => {
+          state.selectedDate = todayKey();
+          const now = new Date();
+          state.calYear = now.getFullYear();
+          state.calMonth = now.getMonth();
+          renderAll();
+        });
+
+        // Day navigation in Day tab
+        $('btn-prev-day').addEventListener('click', () => {
+          state.selectedDate = shiftDateKey(state.selectedDate, -1);
+          const d = parseDateKey(state.selectedDate);
+          state.calYear = d.getFullYear();
+          state.calMonth = d.getMonth();
+          renderAll();
+        });
+        $('btn-next-day').addEventListener('click', () => {
+          state.selectedDate = shiftDateKey(state.selectedDate, 1);
+          const d = parseDateKey(state.selectedDate);
+          state.calYear = d.getFullYear();
+          state.calMonth = d.getMonth();
+          renderAll();
+        });
+        $('btn-open-cal-from-day').addEventListener('click', () => switchTab('calendar'));
+
+        // Calendar navigation
+        $('btn-cal-prev-month').addEventListener('click', () => {
+          state.calMonth -= 1;
+          if (state.calMonth < 0) { state.calMonth = 11; state.calYear -= 1; }
+          renderCalendar();
+        });
+        $('btn-cal-next-month').addEventListener('click', () => {
+          state.calMonth += 1;
+          if (state.calMonth > 11) { state.calMonth = 0; state.calYear += 1; }
+          renderCalendar();
+        });
+        $('btn-cal-today').addEventListener('click', () => {
+          const now = new Date();
+          state.calYear = now.getFullYear();
+          state.calMonth = now.getMonth();
+          state.selectedDate = todayKey();
+          renderAll();
+        });
+        $('btn-cal-open-day').addEventListener('click', () => switchTab('today'));
+        $('btn-cal-add-here').addEventListener('click', () => switchTab('calc'));
+
+        // Mode toggle
+        $('mode-db-btn').addEventListener('click', () => setCalcMode('db'));
+        $('mode-manual-btn').addEventListener('click', () => setCalcMode('manual'));
+
+        // Calc search dropdown
+        const calcSearch = $('calc-search');
+        calcSearch.addEventListener('focus', () => renderCalcDropdown(calcSearch.value));
+        calcSearch.addEventListener('input', () => {
+          $('btn-clear-calc-search').classList.toggle('hidden', calcSearch.value.length === 0);
+          renderCalcDropdown(calcSearch.value);
+        });
+        $('btn-clear-calc-search').addEventListener('click', () => {
+          calcSearch.value = '';
+          $('btn-clear-calc-search').classList.add('hidden');
+          renderCalcDropdown('');
+          calcSearch.focus();
+        });
+        document.addEventListener('click', (e) => {
+          const dd = $('calc-dropdown');
+          if (!dd.contains(e.target) && e.target !== calcSearch && !$('btn-clear-calc-search').contains(e.target)) {
+            dd.classList.add('hidden');
+          }
+        });
+
+        $('btn-edit-selected-food').addEventListener('click', () => {
+          const food = getSelectedFood();
+          if (food) openFoodModal(food);
+        });
+        $('btn-quick-add-food').addEventListener('click', () => openFoodModal(null));
+        $('btn-empty-db-add').addEventListener('click', () => openFoodModal(null));
+        $('btn-add-food').addEventListener('click', () => openFoodModal(null));
+
+        $('manual-kcal100').addEventListener('input', updateCalcResult);
+        $('btn-save-manual-to-db').addEventListener('click', () => {
+          openFoodModal(null, $('manual-name').value.trim(), $('manual-kcal100').value.trim());
+        });
+
+        const gramsInput = $('grams-input');
+        gramsInput.addEventListener('input', updateCalcResult);
+        $('btn-grams-minus').addEventListener('click', () => {
+          const meta = getActiveCalcMeta();
+          const step = meta.unit === 'шт' ? 1 : 10;
+          const cur = parseFloat(gramsInput.value) || 0;
+          gramsInput.value = String(Math.max(0, round1(cur - step)));
+          updateCalcResult();
+        });
+        $('btn-grams-plus').addEventListener('click', () => {
+          const meta = getActiveCalcMeta();
+          const step = meta.unit === 'шт' ? 1 : 10;
+          const cur = parseFloat(gramsInput.value) || 0;
+          gramsInput.value = String(round1(cur + step));
+          updateCalcResult();
+        });
+        $('btn-clear-grams').addEventListener('click', () => {
+          gramsInput.value = '';
+          updateCalcResult();
+          gramsInput.focus();
+        });
+        $('food-form-baseqty').addEventListener('input', syncFoodModalKcalLabel);
+        $('food-form-unit').addEventListener('change', () => {
+          if ($('food-form-unit').value === 'шт' && $('food-form-baseqty').value === '100') {
+            $('food-form-baseqty').value = '1';
+          } else if ($('food-form-unit').value !== 'шт' && $('food-form-baseqty').value === '1') {
+            $('food-form-baseqty').value = '100';
+          }
+          syncFoodModalKcalLabel();
+        });
+
+        // Add entry
+        $('btn-add-entry').addEventListener('click', () => {
+          const grams = parseFloat(gramsInput.value);
+          if (!Number.isFinite(grams) || grams <= 0) {
+            showToast('Впиши вагу порції більше 0 г');
+            gramsInput.focus();
+            return;
+          }
+
+          let foodName = '';
+          let kcalPer100 = 0;
+          let baseQty = 100;
+          let unit = 'г';
+          let foodId = 'manual';
+
+          if (state.calcMode === 'db') {
+            const food = getSelectedFood();
+            if (!food) {
+              showToast('Спочатку додай продукт або введи вручну');
+              return;
+            }
+            foodName = food.name;
+            kcalPer100 = food.kcal;
+            baseQty = getFoodBaseQty(food);
+            unit = getFoodUnit(food);
+            foodId = food.id;
+          } else {
+            const manualKcal = parseFloat($('manual-kcal100').value);
+            if (!Number.isFinite(manualKcal) || manualKcal < 0) {
+              showToast('Впиши калорійність на 100 г');
+              $('manual-kcal100').focus();
+              return;
+            }
+            foodName = $('manual-name').value.trim() || `Продукт (${formatNum(manualKcal)} ккал/100 г)`;
+            kcalPer100 = manualKcal;
+          }
+
+          const now = new Date();
+          const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+          const dateKey = state.selectedDate;
+          const entry = {
+            id: uid('e'),
+            foodId,
+            foodName,
+            kcalPer100,
+            baseQty,
+            unit,
+            grams: round1(grams),
+            kcal: calcKcal(grams, kcalPer100, baseQty),
+            time: timeStr,
+          };
+
+          const cur = getEntries(dateKey).slice();
+          cur.unshift(entry);
+          setEntries(dateKey, cur);
+          renderAll();
+          showToast(`+${formatNum(entry.kcal)} ккал (${entry.foodName})`, 'Скасувати', () => {
+            setEntries(dateKey, getEntries(dateKey).filter(x => x.id !== entry.id));
+            renderAll();
+          });
+        });
+
+        // Clear day
+        $('btn-clear-day').addEventListener('click', () => {
+          const dateKey = state.selectedDate;
+          openConfirm({
+            title: 'Очистити цей день?',
+            text: `Усі записи за ${formatDateHuman(dateKey, false)} буде видалено. Інші дні та база продуктів залишаться без змін.`,
+            confirmText: 'Очистити',
+            onConfirm: () => {
+              setEntries(dateKey, []);
+              renderAll();
+              showToast('День очищено');
+            },
+          });
+        });
+
+        // Foods search
+        const foodsSearch = $('foods-search');
+        foodsSearch.addEventListener('input', () => {
+          $('btn-clear-foods-search').classList.toggle('hidden', foodsSearch.value.length === 0);
+          renderFoodsList();
+        });
+        $('btn-clear-foods-search').addEventListener('click', () => {
+          foodsSearch.value = '';
+          $('btn-clear-foods-search').classList.add('hidden');
+          renderFoodsList();
+          foodsSearch.focus();
+        });
+
+        // Food modal events
+        $('btn-close-food-modal').addEventListener('click', closeFoodModal);
+        $('btn-cancel-food-modal').addEventListener('click', closeFoodModal);
+        $('modal-food').addEventListener('click', (e) => {
+          if (e.target === $('modal-food')) closeFoodModal();
+        });
+        $('form-food').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = $('food-form-id').value;
+          const name = $('food-form-name').value.trim();
+          const kcal = parseFloat($('food-form-kcal').value);
+          const baseQty = parseFloat($('food-form-baseqty').value);
+          const unit = $('food-form-unit').value || 'г';
+          const category = $('food-form-category').value || 'Інше';
+          const errEl = $('food-form-error');
+
+          if (!name) {
+            errEl.textContent = 'Введи назву продукту';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          if (!Number.isFinite(baseQty) || baseQty <= 0 || baseQty > 10000) {
+            errEl.textContent = 'Вкажи коректну кількість (більше 0)';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          if (!Number.isFinite(kcal) || kcal < 0 || kcal > 10000) {
+            errEl.textContent = 'Вкажи коректну калорійність';
+            errEl.classList.remove('hidden');
+            return;
+          }
+
+          if (id) {
+            const food = state.foods.find(f => f.id === id);
+            if (food) {
+              food.name = name;
+              food.kcal = round1(kcal);
+              food.baseQty = round1(baseQty);
+              food.unit = unit;
+              food.category = category;
+            }
+            showToast(`Оновлено: ${name}`);
+          } else {
+            const newFood = { id: uid('f'), name, kcal: round1(kcal), baseQty: round1(baseQty), unit, category, custom: true };
+            state.foods.unshift(newFood);
+            state.selectedFoodId = newFood.id;
+            $('grams-input').value = String(newFood.baseQty);
+            setCalcMode('db');
+            showToast(`Додано в базу: ${name}`);
+          }
+
+          persistFoods();
+          closeFoodModal();
+          renderAll();
+        });
+
+        // Goal modal events
+        $('btn-open-goal').addEventListener('click', openGoalModal);
+        $('btn-edit-goal-today').addEventListener('click', openGoalModal);
+        $('btn-close-goal-modal').addEventListener('click', closeGoalModal);
+        $('btn-cancel-goal-modal').addEventListener('click', closeGoalModal);
+        $('modal-goal').addEventListener('click', (e) => {
+          if (e.target === $('modal-goal')) closeGoalModal();
+        });
+        document.querySelectorAll('.goal-preset').forEach(btn => {
+          btn.addEventListener('click', () => {
+            $('goal-form-input').value = btn.dataset.goal;
+          });
+        });
+        $('form-goal').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const val = parseInt($('goal-form-input').value, 10);
+          if (!Number.isFinite(val) || val < 500 || val > 10000) {
+            showToast('Вкажи норму від 500 до 10 000 ккал');
+            return;
+          }
+          state.dailyGoal = val;
+          persistGoal();
+          closeGoalModal();
+          renderAll();
+          showToast(`Денну норму оновлено: ${val} ккал`);
+        });
+
+        // Confirm modal events
+        $('btn-confirm-cancel').addEventListener('click', closeConfirm);
+        $('btn-confirm-ok').addEventListener('click', () => {
+          const cb = state.confirmCallback;
+          closeConfirm();
+          if (typeof cb === 'function') cb();
+        });
+        $('modal-confirm').addEventListener('click', (e) => {
+          if (e.target === $('modal-confirm')) closeConfirm();
+        });
+
+        // Export JSON
+        $('btn-export-json').addEventListener('click', () => {
+          try {
+            const payload = JSON.stringify(state.foods, null, 2);
+            const blob = new Blob([payload], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `kalorii-baza-${todayKey()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+            showToast('Базу продуктів експортовано');
+          } catch (e) {
+            showToast('Не вдалося експортувати файл');
+          }
+        });
+
+        // Import JSON
+        $('input-import-json').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result));
+              if (!Array.isArray(parsed)) throw new Error('Invalid format');
+              const cleaned = parsed
+                .filter(item => item && typeof item.name === 'string' && Number.isFinite(parseFloat(item.kcal)))
+                .map(item => ({
+                  id: typeof item.id === 'string' ? item.id : uid('f'),
+                  name: item.name.trim().slice(0, 80),
+                  kcal: Math.max(0, Math.min(10000, round1(parseFloat(item.kcal)))),
+                  baseQty: (Number.isFinite(parseFloat(item.baseQty)) && parseFloat(item.baseQty) > 0) ? round1(parseFloat(item.baseQty)) : (item.unit === 'шт' ? 1 : 100),
+                  unit: (item.unit === 'мл' || item.unit === 'шт') ? item.unit : 'г',
+                  category: CATEGORIES.includes(item.category) ? item.category : 'Інше',
+                  custom: Boolean(item.custom),
+                }));
+              if (cleaned.length === 0) {
+                showToast('У файлі немає коректних продуктів');
+                return;
+              }
+              state.foods = cleaned;
+              state.selectedFoodId = state.foods[0].id;
+              persistFoods();
+              renderAll();
+              showToast(`Імпортовано продуктів: ${cleaned.length}`);
+            } catch (err) {
+              showToast('Помилка: некоректний JSON-файл');
+            } finally {
+              e.target.value = '';
+            }
+          };
+          reader.readAsText(file);
+        });
+
+        // Clear DB
+        $('btn-clear-db').addEventListener('click', () => {
+          openConfirm({
+            title: 'Очистити базу продуктів?',
+            text: 'Усі продукти в списку буде видалено.',
+            confirmText: 'Очистити',
+            onConfirm: () => {
+              state.foods = [];
+              state.selectedFoodId = null;
+              state.activeCategory = 'Усі';
+              persistFoods();
+              renderAll();
+              showToast('Базу продуктів очищено');
+            },
+          });
+        });
+      }
+
+      renderDateHeader();
+      populateCategorySelect();
+      bindEvents();
+      switchTab('calc');
+      refreshIcons();
+    })();
+  </script>
+</body>
+</html>
